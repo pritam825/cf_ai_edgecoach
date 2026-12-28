@@ -16,6 +16,10 @@
     input { flex: 1; padding: 0.7rem; border-radius: 8px; border: 1px solid #334155; background: #1e293b; color: #fff; }
     button { padding: 0.7rem 1rem; border-radius: 8px; border: none; background: #f97316; color: #fff; font-weight: 600; cursor: pointer; }
     button.secondary { background: #475569; }
+    button.mic { background: #334155; min-width: 88px; }
+    button.mic.listening { background: #dc2626; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    #voice-status { color: #94a3b8; font-size: 0.8rem; margin-top: 0.4rem; min-height: 1.1rem; }
   </style>
 </head>
 <body>
@@ -23,10 +27,12 @@
   <div class="sub">Powered by Workers AI (Llama 3.3) + Durable Objects</div>
   <div id="chat"></div>
   <form id="form">
-    <input id="input" placeholder="e.g. Quiz me on JavaScript closures" autocomplete="off" />
+    <input id="input" placeholder="Type or click Mic to speak (e.g. Quiz me on JavaScript closures)" autocomplete="off" />
+    <button type="button" id="mic" class="mic" title="Voice input">🎤 Mic</button>
     <button type="submit">Send</button>
     <button type="button" id="reset" class="secondary">Reset</button>
   </form>
+  <div id="voice-status"></div>
 
   <script>
     const sessionKey = "edgecoach_session_id";
@@ -39,13 +45,15 @@
     const chatEl = document.getElementById("chat");
     const form = document.getElementById("form");
     const input = document.getElementById("input");
+    const micBtn = document.getElementById("mic");
+    const voiceStatus = document.getElementById("voice-status");
 
     function render(history) {
       chatEl.innerHTML = "";
       if (!history.length) {
         const welcome = document.createElement("div");
         welcome.className = "msg assistant";
-        welcome.textContent = "Pick a topic to practice (e.g., System Design, React, or Cloudflare Workers).";
+        welcome.textContent = "Pick a topic to practice (e.g., System Design, React, or Cloudflare Workers). You can type or use the Mic button.";
         chatEl.appendChild(welcome);
         return;
       }
@@ -69,6 +77,7 @@
       const message = input.value.trim();
       if (!message) return;
       input.value = "";
+      voiceStatus.textContent = "";
       const btn = form.querySelector("button[type='submit']");
       btn.disabled = true;
 
@@ -86,6 +95,59 @@
       await fetch("/api/chat", { method: "DELETE", headers: { "X-Session-Id": sessionId } });
       loadHistory();
     });
+
+    // Voice Input via Web Speech API
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      micBtn.disabled = true;
+      micBtn.title = "Voice input not supported in this browser";
+      voiceStatus.textContent = "Tip: Use Chrome or Edge for voice input.";
+    } else {
+      const recognition = new SpeechRecognition();
+      recognition.lang = "en-US";
+      recognition.interimResults = true;
+      recognition.continuous = false;
+
+      let isListening = false;
+      let baseText = "";
+
+      micBtn.addEventListener("click", () => {
+        if (isListening) {
+          recognition.stop();
+        } else {
+          baseText = input.value.trim();
+          recognition.start();
+        }
+      });
+
+      recognition.onstart = () => {
+        isListening = true;
+        micBtn.classList.add("listening");
+        micBtn.textContent = "⏹ Stop";
+        voiceStatus.textContent = "Listening...";
+      };
+
+      recognition.onresult = (event) => {
+        let transcript = "";
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          transcript += event.results[i][0].transcript;
+        }
+        input.value = baseText ? `${baseText} ${transcript}` : transcript;
+      };
+
+      recognition.onerror = (event) => {
+        voiceStatus.textContent = `Voice error: ${event.error}`;
+      };
+
+      recognition.onend = () => {
+        isListening = false;
+        micBtn.classList.remove("listening");
+        micBtn.textContent = "🎤 Mic";
+        if (voiceStatus.textContent === "Listening...") {
+          voiceStatus.textContent = "";
+        }
+      };
+    }
 
     loadHistory();
   </script>

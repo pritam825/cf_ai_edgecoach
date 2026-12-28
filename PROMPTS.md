@@ -29,3 +29,7 @@ This file documents the prompts used to design, scaffold, debug, and deploy **Ed
 ## 6. GitHub Repository Setup & Documentation
 - **Prompt:** Reported `fatal: repository 'https://github.com/pritam825/cf_ai_edgecoach.git/' not found` on `git push` and requested `README.md` and `PROMPTS.md`.
 - **Outcome:** Created the public GitHub repository, pushed the project to `main`, and added `README.md` and `PROMPTS.md`.
+
+## 7. Voice Input Enhancement
+- **Prompt:** Asked to add voice input to the chat interface.
+- **Outcome:** Added a Mic toggle button in `public/index.html` using the browser Web Speech API (`SpeechRecognition` / `webkitSpeechRecognition`) with live interim transcription and graceful fallback for unsupported browsers.

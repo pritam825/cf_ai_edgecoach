@@ -14,4 +14,4 @@ class_name = "CoachSession"
 
 [[migrations]]
 tag = "v1"
-new_classes = ["CoachSession"]
+new_sqlite_classes = ["CoachSession"]
