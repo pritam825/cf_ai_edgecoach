@@ -1,0 +1,17 @@
+name = "cf-ai-edgecoach"
+main = "src/index.ts"
+compatibility_date = "2025-02-01"
+
+[ai]
+binding = "AI"
+
+[assets]
+directory = "./public"
+
+[[durable_objects.bindings]]
+name = "COACH_SESSION"
+class_name = "CoachSession"
+
+[[migrations]]
+tag = "v1"
+new_classes = ["CoachSession"]

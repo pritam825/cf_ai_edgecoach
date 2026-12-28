@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EdgeCoach — Cloudflare AI</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; background: #0f172a; color: #f8fafc; }
+    h1 { font-size: 1.4rem; margin-bottom: 0.25rem; }
+    .sub { color: #94a3b8; font-size: 0.9rem; margin-bottom: 1rem; }
+    #chat { border: 1px solid #334155; border-radius: 10px; padding: 1rem; height: 420px; overflow-y: auto; background: #1e293b; display: flex; flex-direction: column; gap: 0.75rem; }
+    .msg { padding: 0.65rem 0.9rem; border-radius: 8px; max-width: 85%; white-space: pre-wrap; line-height: 1.45; }
+    .user { background: #2563eb; align-self: flex-end; }
+    .assistant { background: #334155; align-self: flex-start; }
+    form { display: flex; gap: 0.5rem; margin-top: 0.75rem; }
+    input { flex: 1; padding: 0.7rem; border-radius: 8px; border: 1px solid #334155; background: #1e293b; color: #fff; }
+    button { padding: 0.7rem 1rem; border-radius: 8px; border: none; background: #f97316; color: #fff; font-weight: 600; cursor: pointer; }
+    button.secondary { background: #475569; }
+  </style>
+</head>
+<body>
+  <h1>EdgeCoach</h1>
+  <div class="sub">Powered by Workers AI (Llama 3.3) + Durable Objects</div>
+  <div id="chat"></div>
+  <form id="form">
+    <input id="input" placeholder="e.g. Quiz me on JavaScript closures" autocomplete="off" />
+    <button type="submit">Send</button>
+    <button type="button" id="reset" class="secondary">Reset</button>
+  </form>
+
+  <script>
+    const sessionKey = "edgecoach_session_id";
+    let sessionId = localStorage.getItem(sessionKey);
+    if (!sessionId) {
+      sessionId = crypto.randomUUID();
+      localStorage.setItem(sessionKey, sessionId);
+    }
+
+    const chatEl = document.getElementById("chat");
+    const form = document.getElementById("form");
+    const input = document.getElementById("input");
+
+    function render(history) {
+      chatEl.innerHTML = "";
+      if (!history.length) {
+        const welcome = document.createElement("div");
+        welcome.className = "msg assistant";
+        welcome.textContent = "Pick a topic to practice (e.g., System Design, React, or Cloudflare Workers).";
+        chatEl.appendChild(welcome);
+        return;
+      }
+      for (const m of history) {
+        const div = document.createElement("div");
+        div.className = `msg ${m.role}`;
+        div.textContent = m.content;
+        chatEl.appendChild(div);
+      }
+      chatEl.scrollTop = chatEl.scrollHeight;
+    }
+
+    async function loadHistory() {
+      const res = await fetch("/api/chat", { headers: { "X-Session-Id": sessionId } });
+      const data = await res.json();
+      render(data.history || []);
+    }
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const message = input.value.trim();
+      if (!message) return;
+      input.value = "";
+      const btn = form.querySelector("button[type='submit']");
+      btn.disabled = true;
+
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Session-Id": sessionId },
+        body: JSON.stringify({ message }),
+      });
+      const data = await res.json();
+      render(data.history || []);
+      btn.disabled = false;
+    });
+
+    document.getElementById("reset").addEventListener("click", async () => {
+      await fetch("/api/chat", { method: "DELETE", headers: { "X-Session-Id": sessionId } });
+      loadHistory();
+    });
+
+    loadHistory();
+  </script>
+</body>
+</html>
